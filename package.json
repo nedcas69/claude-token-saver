@@ -1,0 +1,48 @@
+{
+  "name": "claude-token-saver",
+  "version": "0.1.0",
+  "description": "MCP server that lets Claude Code delegate token-heavy work to free LLM APIs (Gemini, DeepSeek, Qwen, Kimi, Groq, OpenRouter...) and spend its own tokens only on verification.",
+  "type": "module",
+  "bin": {
+    "claude-token-saver": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skill",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node bin/cli.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "mcp",
+    "model-context-protocol",
+    "llm",
+    "free",
+    "gemini",
+    "deepseek",
+    "qwen",
+    "groq",
+    "openrouter",
+    "tokens",
+    "cost"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nedcas69/claude-token-saver.git"
+  },
+  "homepage": "https://github.com/nedcas69/claude-token-saver#readme",
+  "bugs": "https://github.com/nedcas69/claude-token-saver/issues",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}
