@@ -8,7 +8,7 @@ Claude plans and checks the work. Free LLM APIs do the heavy, token-hungry part.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%3E%3D18.17-brightgreen)
 ![MCP](https://img.shields.io/badge/MCP-server-blueviolet)
-![Providers](https://img.shields.io/badge/free%20providers-8-orange)
+![Providers](https://img.shields.io/badge/no--card%20free%20providers-3-orange)
 
 </div>
 
@@ -24,9 +24,8 @@ You ──► Claude Code (plans, decides, verifies)
             ▼
      claude-token-saver ── reads files from disk, masks secrets, picks today's best free model
             │
-            ├─► Gemini (AI Studio)    ├─► Groq            ├─► GitHub Models
-            ├─► OpenRouter :free      ├─► Cerebras        ├─► NVIDIA NIM
-            └─► Mistral               └─► SambaNova
+            ├─► Gemini (AI Studio)    ├─► OpenRouter :free    ├─► Groq
+            └─► optional: Cerebras, NVIDIA NIM, Mistral, SambaNova, GitHub Models
                     ▲
           model A drafts → model B (other family) reviews → A fixes → B re-checks
 ```
@@ -62,20 +61,27 @@ What that means for your plan:
 
 ## 🚀 Quick start
 
-**1. Get at least one free key.** More keys means more free capacity and better fallback. Gemini + OpenRouter + Groq is a great start.
+**1. Get free keys.** These three are free with **no credit card**, and they cover everything:
 
 | Provider | Free tier highlights | Get a key | Env var |
 |---|---|---|---|
-| Google AI Studio | Gemini Pro/Flash, 1M-token context | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` |
-| OpenRouter | All `:free` models: DeepSeek, Qwen, Kimi, GLM, Llama… | [openrouter.ai/keys](https://openrouter.ai/keys) | `OPENROUTER_API_KEY` |
-| Groq | Very fast Llama, Qwen, Kimi, GPT-OSS | [console.groq.com/keys](https://console.groq.com/keys) | `GROQ_API_KEY` |
-| Cerebras | Very fast, generous daily tokens | [cloud.cerebras.ai](https://cloud.cerebras.ai) | `CEREBRAS_API_KEY` |
-| Mistral | Codestral / Devstral / Mistral models | [console.mistral.ai](https://console.mistral.ai/api-keys) | `MISTRAL_API_KEY` |
-| GitHub Models | GPT, DeepSeek, Llama… with any GitHub account | [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Models: read** | `GITHUB_MODELS_TOKEN` |
-| NVIDIA NIM | Many open models, ~40 req/min | [build.nvidia.com](https://build.nvidia.com) | `NVIDIA_API_KEY` |
-| SambaNova | Fast DeepSeek / Llama / Qwen | [cloud.sambanova.ai](https://cloud.sambanova.ai/apis) | `SAMBANOVA_API_KEY` |
+| **Google AI Studio** | Gemini Flash models with a 1M-token context, ideal for big files and text. Pro models are not in the free tier; the tool skips them automatically. | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` |
+| **OpenRouter** | All `:free` models: DeepSeek, Qwen, Kimi, GLM, Nemotron, Llama… Shared daily cap on free requests. | [openrouter.ai/keys](https://openrouter.ai/keys) | `OPENROUTER_API_KEY` |
+| **Groq** | Very fast GPT-OSS-120B, Qwen, Llama. Small tokens-per-minute cap, so big prompts go to the other providers automatically. | [console.groq.com/keys](https://console.groq.com/keys) | `GROQ_API_KEY` |
 
-> Free-tier limits change often. That's why the tool discovers models and limits every day instead of hard-coding them.
+**Optional providers** are supported, but as of **November 2026** each one has a catch:
+
+| Provider | Status | Env var |
+|---|---|---|
+| Cerebras | Asks for a payment card to unlock a one-time $5 credit (30 days). | `CEREBRAS_API_KEY` |
+| NVIDIA NIM | Free developer access, but sign-up is not available in every country. | `NVIDIA_API_KEY` |
+| Mistral | API access on the Free plan now needs *pay-as-you-go* billing. The key alone returns HTTP 402. | `MISTRAL_API_KEY` |
+| SambaNova | Most models return `PAYMENT_METHOD_REQUIRED` without a card on file. | `SAMBANOVA_API_KEY` |
+| GitHub Models | The endpoint currently answers a plain `OK` instead of JSON, so it is skipped until GitHub fixes it. | `GITHUB_MODELS_TOKEN` |
+
+If you add a key for a provider that turns out to need billing, nothing breaks. The tool sees the 402 or "payment required" answer, pauses that provider and keeps using the others.
+
+> Free tiers change often. That's why the tool discovers models and limits every day instead of hard-coding them, and why `claude-token-saver test` tells you exactly which keys work today.
 
 **2. Initialize.** This needs [Node.js 18+](https://nodejs.org).
 
@@ -155,7 +161,7 @@ Keys can also come from real environment variables, which take precedence over `
 
 - Your keys live only in `~/.claude-token-saver/keys.env` on your machine.
 - Before sending, the server masks secret **values**: `.env*` files (except `.env.example`), private-key files, common token formats, `password=`/`apiKey:` style assignments and passwords in connection strings. Names are kept.
-- **Free tiers may use your prompts to train or improve models** (Google AI Studio and Mistral's free plans say so, and some OpenRouter free endpoints log prompts). Don't use it on code you aren't allowed to share with third parties.
+- **Free tiers may use your prompts to train or improve models** (Google AI Studio's free tier says so, and some OpenRouter free endpoints log prompts). Don't use it on code you aren't allowed to share with third parties.
 - Masking is pattern-based and best-effort. It is not a guarantee.
 
 ## ❓ FAQ
@@ -165,6 +171,8 @@ Keys can also come from real environment variables, which take precedence over `
 **What if all free models are busy?** The tool says so and Claude simply does the task itself.
 
 **Does it work with the free Claude plan?** It works with any plan that includes Claude Code, and with API billing. The tighter your limits, the more it helps.
+
+**A provider asks for my card. Should I add it?** No need. Gemini, OpenRouter and Groq work without one. Providers that need billing are paused automatically.
 
 **Is this affiliated with Anthropic, Google, OpenRouter…?** No. This is an independent open-source project.
 

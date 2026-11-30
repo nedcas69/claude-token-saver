@@ -72,7 +72,7 @@ export const PROVIDERS = [
     env: 'CEREBRAS_API_KEY',
     baseUrl: 'https://api.cerebras.ai/v1',
     signup: 'https://cloud.cerebras.ai',
-    notes: 'Free tier, extremely fast. Daily token allowance per model.',
+    notes: 'Optional. Extremely fast, but (Nov 2026) asks for a payment card to unlock a one-time $5 credit.',
   },
   {
     id: 'mistral',
@@ -80,7 +80,7 @@ export const PROVIDERS = [
     env: 'MISTRAL_API_KEY',
     baseUrl: 'https://api.mistral.ai/v1',
     signup: 'https://console.mistral.ai/api-keys',
-    notes: 'Free "Experiment" plan, low requests/second. Codestral/Devstral are good at code. Free-plan prompts may be used for training.',
+    notes: 'Optional. (Nov 2026) API on the Free plan needs pay-as-you-go billing; a key alone gets HTTP 402 and is auto-paused.',
     keep: (m) => !m.capabilities || m.capabilities.completion_chat !== false,
     normalize: (m) => ({ id: m.id, ctx: num(m.max_context_length) || null }),
   },
@@ -91,7 +91,7 @@ export const PROVIDERS = [
     baseUrl: 'https://models.github.ai/inference',
     modelsUrl: 'https://models.github.ai/catalog/models',
     signup: 'https://github.com/settings/personal-access-tokens/new',
-    notes: 'Free for any GitHub account (fine-grained token with "Models: read"). GPT, DeepSeek, Llama, Mistral... Small daily limits on top models.',
+    notes: 'Optional. Free for GitHub accounts (fine-grained token with "Models: read"), but (Nov 2026) the endpoint answers plain "OK" instead of JSON, so it is skipped.',
     headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     keep: (m) => {
       const out = m.supported_output_modalities;
@@ -105,7 +105,7 @@ export const PROVIDERS = [
     env: 'NVIDIA_API_KEY',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     signup: 'https://build.nvidia.com',
-    notes: 'Free developer access to many open models (DeepSeek, Qwen, Kimi, Llama...), rate-limited (~40 requests/minute).',
+    notes: 'Optional. Free developer access to many open models (~40 requests/minute); sign-up is not available in every country.',
   },
   {
     id: 'sambanova',
@@ -113,7 +113,7 @@ export const PROVIDERS = [
     env: 'SAMBANOVA_API_KEY',
     baseUrl: 'https://api.sambanova.ai/v1',
     signup: 'https://cloud.sambanova.ai/apis',
-    notes: 'Free tier with rate limits; fast DeepSeek / Llama / Qwen.',
+    notes: 'Optional. (Nov 2026) most models return PAYMENT_METHOD_REQUIRED without a card on file; auto-paused when that happens.',
     normalize: (m) => ({ id: m.id, ctx: num(m.context_length) || null }),
   },
 ];

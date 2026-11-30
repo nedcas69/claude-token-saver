@@ -1,6 +1,8 @@
 # Publishes this folder to github.com/nedcas69/claude-token-saver (public).
 # Run from the repo folder:  powershell -ExecutionPolicy Bypass -File .\scripts\publish.ps1
+# Later updates:  ...\publish.ps1 -Message "Update README provider status"
 # Native tools write normal messages to stderr, so we check exit codes ourselves.
+param([string]$Message = 'claude-token-saver v0.1.0: delegate heavy work to free LLM APIs')
 $ErrorActionPreference = 'Continue'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $gh = 'C:\Program Files\GitHub CLI\gh.exe'
@@ -26,7 +28,7 @@ cmd /c "git -c $safe rev-parse --verify HEAD >nul 2>&1"
 $noCommits = ($LASTEXITCODE -ne 0)
 cmd /c "git -c $safe diff --cached --quiet"
 if ($noCommits -or $LASTEXITCODE -ne 0) {
-  git -c $safe -c user.name=nedcas69 -c user.email=nedcas69@users.noreply.github.com commit -m 'claude-token-saver v0.1.0: delegate heavy work to free LLM APIs' -m 'MCP server for Claude Code with daily free-model discovery, task-based routing with fallback, draft-review-fix loop, secret masking and CLI.' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+  git -c $safe -c user.name=nedcas69 -c user.email=nedcas69@users.noreply.github.com commit -m $Message -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
   if ($LASTEXITCODE -ne 0) { Fail 'git commit failed' }
 }
 
