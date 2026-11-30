@@ -13,7 +13,9 @@ if ($LASTEXITCODE -ne 0) {
   & $gh auth login --hostname github.com --web --git-protocol https
   if ($LASTEXITCODE -ne 0) { Fail 'GitHub login failed' }
 }
-& $gh auth setup-git
+# Same as `gh auth setup-git`, done by git itself (gh can't launch git on some Windows setups).
+git config --global --replace-all credential.https://github.com.helper ''
+git config --global --add credential.https://github.com.helper "!'C:/Program Files/GitHub CLI/gh.exe' auth git-credential"
 
 # Trust this folder even if .git was created by another Windows user/sandbox.
 $safe = 'safe.directory=' + ((Get-Location).Path -replace '\\', '/')
