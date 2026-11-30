@@ -33,11 +33,13 @@ if ($LASTEXITCODE -ne 0) {
   # gh runs plain git for --push, so trust the folder globally (only once).
   $dir = $safe -replace '^safe.directory=', ''
   if (-not ((git config --global --get-all safe.directory) -contains $dir)) { git config --global --add safe.directory $dir }
-  & $gh repo create nedcas69/claude-token-saver --public --source . --remote origin --push `
+  # Create the empty repo only; plain git pushes below (gh's own git call can crash on some Windows setups).
+  & $gh repo create nedcas69/claude-token-saver --public `
     --description 'Make your Claude Code plan go further: delegate token-heavy work to free LLM APIs (Gemini, DeepSeek, Qwen, Kimi, Groq, OpenRouter...) and let Claude only verify.' `
     --homepage 'https://github.com/nedcas69/claude-token-saver#readme'
-  if ($LASTEXITCODE -ne 0) { Fail 'repo create/push failed' }
-} else {
+  if ($LASTEXITCODE -ne 0) { Fail 'repo create failed' }
+}
+if ($true) {
   cmd /c "git -c $safe remote get-url origin >nul 2>&1"
   if ($LASTEXITCODE -ne 0) { git -c $safe remote add origin https://github.com/nedcas69/claude-token-saver.git }
   git -c $safe push -u origin main
