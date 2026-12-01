@@ -116,7 +116,9 @@ Restart Claude Code and ask: *"show me today's free models"*. From then on, Clau
 | `delegate` | One free model does a self-contained task. Options: `kind`, `files`, `save_to`, `model`, `max_tokens`. |
 | `delegate_checked` | Draft by model A → review by a model of a different family → fix → re-review (up to `rounds`). Returns `FINAL STATUS: PASS/FAIL` plus open issues. |
 | `review` | 1–3 independent reviewers (different families) check files or a diff. Returns only verdicts and issue lists, so it is cheap to read. |
-| `free_models` | Today's providers, model counts, live limits and the routing table. `refresh: true` forces discovery. |
+| `free_models` | Today's providers, model counts, live limits, the routing table and a token-savings report. `refresh: true` forces discovery. |
+
+Every `delegate`, `delegate_checked` and `review` result ends with `[saved ~N Claude tok · today ~X · all-time ~Y]`. Saved = files the server read instead of Claude + text the free model wrote − the prompt Claude sent − the result Claude reads (estimated at 3.6 chars per token; stored in `~/.claude-token-saver/stats.json`).
 
 Illustrative example of what Claude sees after a delegated generation:
 
@@ -137,6 +139,7 @@ Claude read about 90 tokens instead of writing about 2,500.
 claude-token-saver init                 # keys file + skill + setup command
 claude-token-saver test                 # ping every configured provider
 claude-token-saver status [--refresh]   # today's catalog and routing
+claude-token-saver savings              # Claude tokens saved: today, last 7 days, all time, per tool
 claude-token-saver ask "prompt" --kind code [--checked]
 ```
 

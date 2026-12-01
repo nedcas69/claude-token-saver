@@ -41,6 +41,11 @@ async function main() {
       console.log(await status({ refresh: flag('refresh') }));
       return;
     }
+    case 'savings': {
+      const { savingsReport } = await import('../src/tools.js');
+      console.log(savingsReport());
+      return;
+    }
     case 'refresh': {
       const { status } = await import('../src/tools.js');
       console.log(await status({ refresh: true }));
@@ -74,6 +79,7 @@ Usage:
   claude-token-saver init            create ${KEYS_FILE}, install the Claude skill, print setup command
   claude-token-saver test            check every configured key with a tiny request
   claude-token-saver status          today's free models, limits and routing
+  claude-token-saver savings         how many Claude tokens delegation saved (today, 7 days, all time)
   claude-token-saver refresh         force today's discovery now
   claude-token-saver ask "prompt"    try it from the terminal  [--kind code|text|summarize|review|reasoning] [--checked]
 `);

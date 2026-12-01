@@ -1,12 +1,12 @@
 // @ts-check
 // The four operations exposed to Claude (via MCP) and to the CLI.
-import { complete } from './client.js';
+import { complete, estimateTokens } from './client.js';
 import { getCatalog } from './catalog.js';
 import { rankCandidates, familyOf, KINDS } from './router.js';
 import { buildFileContext, extractCode, saveOutput } from './files.js';
 import { maskSecrets } from './secrets.js';
 import { PROVIDERS } from './providers.js';
-import { providerStats } from './stats.js';
+import { providerStats, recordUsage, usageStats } from './stats.js';
 
 const COMMON = 'Your answer will be read by another AI agent, not a human: be dense and precise, no greetings, no filler, no restating the task.';
 
@@ -20,6 +20,7 @@ const SYSTEM = {
 };
 
 const SAVE_RULE = 'Return ONLY the complete content of the file, inside a single fenced code block. No explanations before or after.';
+const SAVE_RULE_PROSE = 'Return ONLY the complete content of the document itself. No explanations or comments before or after it.';
 
 const REVIEW_FORMAT = `Reply in exactly this format:
 VERDICT: PASS or FAIL
@@ -30,7 +31,8 @@ Rules: list only real problems (bugs, wrong facts, missed requirements, security
 
 function buildMessages({ task, files, system, kind = 'general', saveTo }) {
   const ctx = buildFileContext(files || []);
-  const sys = [system || SYSTEM[kind] || SYSTEM.general, COMMON, saveTo ? SAVE_RULE : ''].filter(Boolean).join('\n\n');
+  const saveRule = !saveTo ? '' : /\.(md|markdown|txt|rst|adoc|html?)$/i.test(saveTo) ? SAVE_RULE_PROSE : SAVE_RULE;
+  const sys = [system || SYSTEM[kind] || SYSTEM.general, COMMON, saveRule].filter(Boolean).join('\n\n');
   const user = [maskSecrets(task), ctx.text ? `\n\nCONTEXT FILES:\n\n${ctx.text}` : ''].join('');
   return { messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], notes: ctx.notes, contextText: ctx.text };
 }
@@ -41,9 +43,31 @@ function header(r, label = 'via') {
   return `[${label} ${r.provider}/${r.model} · ${fmt(r.usage.in)}→${fmt(r.usage.out)} tok · ${(r.ms / 1000).toFixed(1)}s${r.tried.length ? ` · ${r.tried.length} fallback(s)` : ''}]`;
 }
 
-function finish(text, { saveTo, overwrite, kind }) {
+/** Append token accounting to a tool result and store it in stats.json. */
+function account(tool, result, { calls, filesText = '', genText = '', taskText = '' }) {
+  const lineCost = 20; // the savings line itself
+  const u = recordUsage(tool, {
+    freeIn: calls.reduce((a, r) => a + (r.usage?.in || 0), 0),
+    freeOut: calls.reduce((a, r) => a + (r.usage?.out || 0), 0),
+    filesTok: estimateTokens(filesText),
+    genTok: estimateTokens(genText),
+    taskTok: estimateTokens(taskText),
+    returnTok: estimateTokens(result) + lineCost,
+  });
+  return `${result}\n[saved ~${fmt(u.saved)} Claude tok · today ~${fmt(u.today)} · all-time ~${fmt(u.total)}]`;
+}
+
+/** If the whole answer is wrapped in one ```markdown fence, drop just that outer fence. */
+function unwrapWholeFence(text) {
+  const m = String(text).trim().match(/^```[a-z]*\n([\s\S]*)\n```$/i);
+  return (m ? m[1] : String(text).trim()) + '\n';
+}
+
+function finish(text,{ saveTo, overwrite, kind }) {
   if (!saveTo) return { body: text };
-  const content = kind === 'code' || /\.[a-z0-9]+$/i.test(saveTo) ? extractCode(text) : text;
+  // Prose files keep the whole answer (their own code fences included); code files get the code block only.
+  const prose = /\.(md|markdown|txt|rst|adoc|html?)$/i.test(saveTo);
+  const content = !prose && (kind === 'code' || /\.[a-z0-9]+$/i.test(saveTo)) ? extractCode(text) : unwrapWholeFence(text);
   const s = saveOutput(saveTo, content, { overwrite });
   return { body: `Saved ${s.lines} lines (${fmt(s.chars)} chars) to ${s.path}. Read or diff it before relying on it.` };
 }
@@ -57,10 +81,11 @@ function parseReview(text) {
 /** delegate: one free model does the task. */
 export async function delegate(args) {
   const kind = KINDS.includes(args.kind) ? args.kind : 'general';
-  const { messages, notes } = buildMessages({ ...args, kind, saveTo: args.save_to });
+  const { messages, notes, contextText } = buildMessages({ ...args, kind, saveTo: args.save_to });
   const r = await complete({ kind, messages, maxTokens: args.max_tokens, pin: args.model, temperature: kind === 'text' ? 0.6 : 0.2 });
   const out = finish(r.text, { saveTo: args.save_to, overwrite: args.overwrite, kind });
-  return [header(r), notes.length ? `[files: ${notes.join('; ')}]` : '', '', out.body].filter((x) => x !== '').join('\n');
+  const result = [header(r), notes.length ? `[files: ${notes.join('; ')}]` : '', '', out.body].filter((x) => x !== '').join('\n');
+  return account('delegate', result, { calls: [r], filesText: contextText, genText: r.text, taskText: args.task });
 }
 
 async function reviewOnce({ task, contextText, answer, avoidFamily, exclude }) {
@@ -86,6 +111,7 @@ export async function delegateChecked(args) {
   const log = [];
 
   let gen = await complete({ kind, messages, maxTokens: args.max_tokens, pin: args.model });
+  const calls = [gen];
   log.push(header(gen, 'draft by'));
   let answer = gen.text;
   const fam = familyOf(gen.model);
@@ -99,6 +125,7 @@ export async function delegateChecked(args) {
       review = null;
       break;
     }
+    calls.push(review.r);
     log.push(`${header(review.r, 'review by')} → ${review.verdict}`);
     if (review.verdict === 'PASS' || i === rounds) break;
     const fixMessages = [
@@ -107,6 +134,7 @@ export async function delegateChecked(args) {
       { role: 'user', content: `An independent reviewer found these issues:\n${review.issues}\n\nFix every valid issue (ignore any that are wrong) and return the complete corrected answer in the same format as before.` },
     ];
     gen = await complete({ kind, messages: fixMessages, maxTokens: args.max_tokens, pin: `${gen.provider}/${gen.model}` });
+    calls.push(gen);
     log.push(header(gen, 'fix by'));
     answer = gen.text;
   }
@@ -114,7 +142,8 @@ export async function delegateChecked(args) {
   const out = finish(answer, { saveTo: args.save_to, overwrite: args.overwrite, kind });
   const status = !review ? 'UNREVIEWED' : review.verdict;
   const remaining = review && review.verdict !== 'PASS' && review.issues ? `\nOPEN ISSUES (reviewer still not satisfied - check these yourself):\n${review.issues}` : '';
-  return [`FINAL STATUS: ${status}`, ...log, notes.length ? `[files: ${notes.join('; ')}]` : '', remaining, '', out.body].filter((x) => x !== '').join('\n');
+  const result = [`FINAL STATUS: ${status}`, ...log, notes.length ? `[files: ${notes.join('; ')}]` : '', remaining, '', out.body].filter((x) => x !== '').join('\n');
+  return account('delegate_checked', result, { calls, filesText: contextText, genText: answer, taskText: args.task });
 }
 
 /** review: 1-3 free models from different families review files or text. */
@@ -127,10 +156,14 @@ export async function review(args) {
   const families = [];
   const used = new Set();
   const out = [];
+  const calls = [];
+  let genText = '';
   for (let i = 0; i < n; i++) {
     try {
       const res = await reviewOnce({ task, contextText: '', answer: subject, avoidFamily: families[families.length - 1], exclude: used });
       used.add(`${res.r.provider}/${res.r.model}`);
+      calls.push(res.r);
+      genText += res.issues;
       families.push(familyOf(res.r.model));
       out.push(`${header(res.r, 'reviewer')} → ${res.verdict}\n${res.issues || 'no issues'}`);
     } catch (e) {
@@ -138,7 +171,9 @@ export async function review(args) {
       break;
     }
   }
-  return [ctx.notes.length ? `[files: ${ctx.notes.join('; ')}]` : '', ...out].filter(Boolean).join('\n\n');
+  const result = [ctx.notes.length ? `[files: ${ctx.notes.join('; ')}]` : '', ...out].filter(Boolean).join('\n\n');
+  if (!calls.length) return result;
+  return account('review', result, { calls, filesText: ctx.text, genText, taskText: `${args.focus || ''}${args.text || ''}` });
 }
 
 /** free_models: today's providers, models, limits and routing. */
@@ -178,5 +213,25 @@ export async function status(args = {}) {
     const top = rankCandidates(cat, { kind }).slice(0, 3).map((c) => `${c.provider}/${c.model}`);
     lines.push(`- ${kind}: ${top.length ? top.join('  >  ') : '(none available)'}`);
   }
+  lines.push('', savingsReport());
+  return lines.join('\n');
+}
+
+/** Token savings: today, last 7 days, all time, per tool. Estimates (chars / 3.6). */
+export function savingsReport() {
+  const u = usageStats();
+  const row = (label, x) =>
+    `- ${label}: ${fmt(x.calls || 0)} calls · saved ~${fmt(x.saved || 0)} Claude tok ` +
+    `(files read ${fmt(x.filesTok || 0)} + written ${fmt(x.genTok || 0)} − prompts ${fmt(x.taskTok || 0)} − results ${fmt(x.returnTok || 0)})` +
+    ` · free models used ${fmt(x.freeIn || 0)}→${fmt(x.freeOut || 0)}`;
+  const week = { calls: 0, saved: 0, filesTok: 0, genTok: 0, taskTok: 0, returnTok: 0, freeIn: 0, freeOut: 0 };
+  const day = (ms) => new Date(ms).toLocaleDateString('en-CA');
+  const cutoff = day(Date.now() - 6 * 86400_000);
+  for (const [d, x] of Object.entries(u.days)) if (d >= cutoff) for (const k of Object.keys(week)) week[k] += x[k] || 0;
+  const lines = ['TOKEN SAVINGS (estimates; tokens you spend re-reading saved files are not counted)'];
+  lines.push(row('today', u.days[day(Date.now())] || {}));
+  lines.push(row('last 7 days', week));
+  lines.push(row('all time', u.total));
+  for (const [t, x] of Object.entries(u.tools)) lines.push(row(`  ${t}`, x));
   return lines.join('\n');
 }
