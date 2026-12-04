@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 process.env.CTS_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cts-mcp-'));
-for (const k of ['GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'GROQ_API_KEY', 'CEREBRAS_API_KEY', 'MISTRAL_API_KEY', 'GITHUB_MODELS_TOKEN', 'NVIDIA_API_KEY', 'SAMBANOVA_API_KEY']) delete process.env[k];
+for (const k of ['GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'GROQ_API_KEY', 'CEREBRAS_API_KEY', 'MISTRAL_API_KEY', 'NVIDIA_API_KEY', 'SAMBANOVA_API_KEY']) delete process.env[k];
 
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');

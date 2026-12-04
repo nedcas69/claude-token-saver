@@ -25,7 +25,7 @@ You ──► Claude Code (plans, decides, verifies)
      claude-token-saver ── reads files from disk, masks secrets, picks today's best free model
             │
             ├─► Gemini (AI Studio)    ├─► OpenRouter :free    ├─► Groq
-            └─► optional: Cerebras, NVIDIA NIM, Mistral, SambaNova, GitHub Models
+            └─► optional: Cerebras, NVIDIA NIM, Mistral, SambaNova
                     ▲
           model A drafts → model B (other family) reviews → A fixes → B re-checks
 ```
@@ -77,7 +77,8 @@ What that means for your plan:
 | NVIDIA NIM | Free developer access, but sign-up is not available in every country. | `NVIDIA_API_KEY` |
 | Mistral | API access on the Free plan now needs *pay-as-you-go* billing. The key alone returns HTTP 402. | `MISTRAL_API_KEY` |
 | SambaNova | Most models return `PAYMENT_METHOD_REQUIRED` without a card on file. | `SAMBANOVA_API_KEY` |
-| GitHub Models | The endpoint currently answers a plain `OK` instead of JSON, so it is skipped until GitHub fixes it. | `GITHUB_MODELS_TOKEN` |
+
+GitHub Models is no longer supported: GitHub retired the service on July 30, 2026. A leftover `GITHUB_MODELS_TOKEN` line in `keys.env` is simply ignored.
 
 If you add a key for a provider that turns out to need billing, nothing breaks. The tool sees the 402 or "payment required" answer, pauses that provider and keeps using the others.
 

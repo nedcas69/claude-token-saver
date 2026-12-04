@@ -85,21 +85,6 @@ export const PROVIDERS = [
     normalize: (m) => ({ id: m.id, ctx: num(m.max_context_length) || null }),
   },
   {
-    id: 'github',
-    name: 'GitHub Models',
-    env: 'GITHUB_MODELS_TOKEN',
-    baseUrl: 'https://models.github.ai/inference',
-    modelsUrl: 'https://models.github.ai/catalog/models',
-    signup: 'https://github.com/settings/personal-access-tokens/new',
-    notes: 'Optional. Free for GitHub accounts (fine-grained token with "Models: read"), but (Nov 2026) the endpoint answers plain "OK" instead of JSON, so it is skipped.',
-    headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-    keep: (m) => {
-      const out = m.supported_output_modalities;
-      return !out || (out.includes('text') && !out.includes('embeddings'));
-    },
-    normalize: (m) => ({ id: m.id, ctx: num(m.limits && m.limits.max_input_tokens) || null }),
-  },
-  {
     id: 'nvidia',
     name: 'NVIDIA NIM (build.nvidia.com)',
     env: 'NVIDIA_API_KEY',
